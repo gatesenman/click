@@ -1180,6 +1180,45 @@ def test_missing_envvar(runner):
     assert "Error: Missing option '--foo'." in result.output
 
 
+def test_missing_envvar_auto_prefix(runner):
+    """show_envvar includes the auto_envvar_prefix name in error hints."""
+    cli = click.Command(
+        "cli",
+        params=[click.Option(["--port"], type=int, show_envvar=True, required=True)],
+    )
+    result = runner.invoke(cli, auto_envvar_prefix="MYAPP")
+    assert result.exit_code == 2
+    assert "Error: Missing option '--port' (env var: 'MYAPP_PORT')." in result.output
+
+    # An explicit envvar still takes precedence over the derived name.
+    cli = click.Command(
+        "cli",
+        params=[
+            click.Option(
+                ["--port"],
+                type=int,
+                envvar="PORT_OVERRIDE",
+                show_envvar=True,
+                required=True,
+            )
+        ],
+    )
+    result = runner.invoke(cli, auto_envvar_prefix="MYAPP")
+    assert result.exit_code == 2
+    assert "Error: Missing option '--port' (env var: 'PORT_OVERRIDE')." in result.output
+
+
+def test_bad_parameter_envvar_auto_prefix(runner):
+    """Invalid values also name the auto-derived environment variable."""
+    cli = click.Command(
+        "cli",
+        params=[click.Option(["--port"], type=int, show_envvar=True, required=True)],
+    )
+    result = runner.invoke(cli, ["--port", "nope"], auto_envvar_prefix="MYAPP")
+    assert result.exit_code == 2
+    assert "Invalid value for '--port' (env var: 'MYAPP_PORT')" in result.output
+
+
 @pytest.mark.parametrize(
     ("envvar", "expected"),
     [
